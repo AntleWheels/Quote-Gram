@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QuoteGram+</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    #navSearchResults {
+      position: absolute;
+      background: white;
+      top: 60px;
+      right: 20px;
+      z-index: 1050;
+      max-height: 400px;
+      overflow-y: auto;
+      display: none;
+      width: 350px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.15);
+      border-radius: 10px;
+    }
+    .hover-effect:hover {
+    background-color: #f0f0f0;
+    cursor: pointer;
+    }
+
+  </style>
+</head>
+<body>
+    
+<nav class="navbar navbar-expand-lg navbar-light bg-light px-4" style="position: relative;">
+  <a class="navbar-brand" href="{% url 'feed' %}">QuoteGram+</a>
+  <div class="collapse navbar-collapse">
+    <ul class="navbar-nav ms-auto">
+      <form class="d-flex me-3" onsubmit="return false;">
+        <input class="form-control me-2" type="text" id="navLiveSearch" placeholder="Search quotes..." aria-label="Search">
+      </form>
+      <a href="{% url 'feed' %}" class="btn btn-outline-primary me-2">🌍 Public Feed</a>
+      {% if user.is_authenticated %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'profile' user.username %}">Profile</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'add_quote' %}">Add Quote</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'random_quote' %}">Random Quote</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'logout' %}">Logout</a></li>
+      {% else %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'login' %}">Login</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'register' %}">Register</a></li>
+      {% endif %}
+    </ul>
+  </div>
+</nav>
+
+<!-- 🔍 Search Result Container -->
+<div id="navSearchResults"></div>
+<form style="display:none;">{% csrf_token %}</form>
+
+<div class="container mt-4">
+  {% block content %}
+  {% endblock %}
+</div>
+
+<script>
+document.getElementById("navLiveSearch").addEventListener("input", function () {
+  const query = this.value.trim();
+  const resultsBox = document.getElementById("navSearchResults");
+
+  if (!query) {
+    resultsBox.style.display = "none";
+    resultsBox.innerHTML = "";
+    return;
+  }
+
+  fetch(`/ajax/search/?q=${encodeURIComponent(query)}`)
+    .then(response => response.json())
+    .then(data => {
+      resultsBox.style.display = "block";
+      resultsBox.innerHTML = "";
+
+      if (data.redirect) {
+        window.location.href = data.redirect;
+        return;
+      }
+
+      if (data.results.length === 0) {
+        resultsBox.innerHTML = "<p class='text-muted mb-0 px-3'>No results found.</p>";
+        return;
+      }
+
+      data.results.forEach(q => {
+        const encodedQuote = encodeURIComponent(q.content);
+        const profileUrl = `/profile/${q.username}/?quote=${encodedQuote}`;
+
+
+        resultsBox.innerHTML += `
+          <a href="${profileUrl}" class="text-decoration-none text-dark">
+            <div class="border-bottom px-3 py-2 hover-effect">
+              <p class="mb-1 fw-bold">${q.content}</p>
+              <small class="text-muted">By @${q.username} | ${q.author} | #${q.category}</small>
+            </div>
+          </a>
+        `;
+      });
+    });
+});
+
+// Hide search result box on outside click
+document.addEventListener("click", function (e) {
+  const searchBox = document.getElementById("navSearchResults");
+  const searchInput = document.getElementById("navLiveSearch");
+  if (!searchBox.contains(e.target) && e.target !== searchInput) {
+    searchBox.style.display = "none";
+  }
+});
+</script>
+{% block extra_scripts %}
+{% endblock %}
+</body>
+</html>

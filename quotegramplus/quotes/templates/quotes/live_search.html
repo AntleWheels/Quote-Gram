@@ -1,0 +1,45 @@
+{% extends 'quotes/base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <input type="text" id="liveSearchInput" class="form-control" placeholder="🔍 Start typing to search..." autofocus>
+
+  <div id="searchResults" class="mt-4 row"></div>
+</div>
+
+<script>
+document.getElementById("liveSearchInput").addEventListener("input", function () {
+  const query = this.value;
+
+  fetch(`/ajax/search/?q=${encodeURIComponent(query)}`)
+    .then(response => response.json())
+    .then(data => {
+      const container = document.getElementById("searchResults");
+      container.innerHTML = "";
+
+      if (data.redirect) {
+        window.location.href = data.redirect;
+        return;
+      }
+
+      if (data.results.length === 0) {
+        container.innerHTML = "<p class='text-muted'>No matching quotes found.</p>";
+      }
+
+      data.results.forEach(quote => {
+        const card = `
+          <div class="col-md-4 mb-3">
+            <div class="card shadow-sm p-3 h-100">
+              <blockquote class="blockquote mb-0">
+                <p>${quote.content}</p>
+                ${quote.author ? `<footer class="blockquote-footer">${quote.author}</footer>` : ""}
+              </blockquote>
+              <p class="text-muted small mt-2">By @${quote.username} | #${quote.category}</p>
+            </div>
+          </div>
+        `;
+        container.innerHTML += card;
+      });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'quotes/base.html' %}
+{% block content %}
+<div class="container">
+  <div class="card p-4 shadow">
+    <blockquote class="blockquote">
+      <p>{{ quote.content }}</p>
+      {% if quote.author %}
+      <footer class="blockquote-footer">{{ quote.author }}</footer>
+      {% endif %}
+    </blockquote>
+    <p>Category: {{ quote.category }}</p>
+    <hr>
+
+    <!-- ✅ Share Buttons -->
+    <h5>📤 Share this quote:</h5>
+    <a class="btn btn-outline-success" target="_blank"
+       href="https://wa.me/?text={{ request.build_absolute_uri }}">
+      WhatsApp
+    </a>
+
+    <a class="btn btn-outline-info" target="_blank"
+       href="https://t.me/share/url?url={{ request.build_absolute_uri }}&text=Check out this quote!">
+      Telegram
+    </a>
+
+    <a class="btn btn-outline-primary" target="_blank"
+       href="https://twitter.com/intent/tweet?url={{ request.build_absolute_uri }}&text={{ quote.content|urlencode }}">
+      Twitter/X
+    </a>
+    <a class="btn btn-outline-secondary" target="_blank"
+       href="https://www.facebook.com/sharer/sharer.php?u={{ request.build_absolute_uri }}">
+      Facebook
+    </a>
+    <a class="btn btn-outline-danger" target="_blank"
+       href="https://www.linkedin.com/sharing/share-offsite/?url={{ request.build_absolute_uri }}">
+      LinkedIn
+    </a>
+    <a class="btn btn-outline-dark" target="_blank"
+       href="https://www.reddit.com/submit?url={{ request.build_absolute_uri }}&title={{ quote.content|urlencode }}">
+      Reddit</a>
+    <input type="text" class="form-control mt-3" readonly value="{{ request.build_absolute_uri }}">
+    <small>📋 Copy link to share anywhere</small>
+  </div>
+</div>
+{% endblock %}

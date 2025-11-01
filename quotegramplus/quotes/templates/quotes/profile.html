@@ -1,0 +1,249 @@
+{% extends 'quotes/base.html' %}
+{% block content %}
+{% load humanize %}
+
+<div class="container">
+  <div class="row mb-4">
+    <div class="col-md-3 text-center">
+      {% if user_profile and user_profile.profile_picture %}
+        <img src="{{ user_profile.profile_picture.url }}" class="img-fluid rounded-circle mb-3" width="150" height="150">
+      {% else %}
+        <img src="https://via.placeholder.com/150" class="img-fluid rounded-circle mb-3" alt="No Image">
+      {% endif %}
+    </div>
+    <div class="col-md-9">
+      <h2>{{ profile_user.username }}</h2>
+      <p><strong>Country:</strong> {{ user_profile.country }}</p>
+      <p><strong>Age:</strong> {{ user_profile.age }}</p>
+      <p><strong>Bio:</strong> {{ user_profile.bio|default:"No bio yet." }}</p>
+      <div class="mt-3">
+        <h5>📊 Post Stats</h5>
+        <ul class="list-unstyled">
+            <li><strong>Total Albums:</strong> {{ total_albums }}</li>
+            <li><strong>Total Quotes:</strong> {{ total_posts }}</li>
+            <li><strong>🔓 Public Quotes:</strong> {{ public_posts }}</li>
+            <li><strong>🔒 Private Quotes:</strong> {{ private_posts }}</li>
+        </ul>
+        </div>
+      {% if request.user == profile_user %}
+        <a href="{% url 'add_album' %}" class="btn btn-primary">+ Create Album</a>
+        <a href="{% url 'update_profile' %}" class="btn btn-secondary ms-2">Edit Profile</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <hr>
+  {% if show_all %}
+  <div class="mb-4">
+    <h3>Albums</h3>
+    {% if albums %}
+      <div class="row">
+        {% for album in albums %}
+        <div class="col-md-4 mb-3">
+          <a href="{% url 'album_detail' album.id %}" style="text-decoration: none; color: inherit;">
+            <div class="card h-100 shadow-sm">
+              <div class="card-body">
+                <h5 class="card-title">{{ album.title }}</h5>
+                <p class="card-text">{{ album.description }}</p>
+                <p class="text-muted"><small>Created: {{ album.created_at|date:"M d, Y" }}</small></p>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>No albums created yet.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <hr>
+  <div class="mb-4">
+    <h3>Quotes</h3>
+
+{% if quotes %}
+<div class="row">
+  {% for quote in quotes %}
+  <div class="col-md-6 mb-4">
+    <div class="card shadow-sm p-3 position-relative">
+      <blockquote class="blockquote mb-0">
+        <p>{{ quote.content }}</p>
+        <footer class="blockquote-footer">{{ quote.author }}</footer>
+      </blockquote>
+      <small class="text-muted d-block">Category: {{ quote.category }}</small>
+
+      <div class="d-flex justify-content-between mt-2">
+        <small class="text-muted">Posted on {{ quote.created_at|naturaltime }}</small>
+        {% if user.is_authenticated %}
+        <span role="button" class="text-primary" onclick="toggleCommentBox('{{ quote.id }}')">
+          💬 Comment {% if quote.comments.count > 0 %}(<span id="comment-count-{{ quote.id }}">{{ quote.comments.count }}</span>){% endif %}
+        </span>
+        {% endif %}
+      </div>
+
+      <!-- 💬 Comment Box (Initially Hidden) -->
+      <div class="mt-3" id="comment-box-{{ quote.id }}" style="display: none;">
+        <div id="comments-{{ quote.id }}">
+          {% for comment in quote.comments.all %}
+          <div class="border rounded p-2 mb-2 comment-item" 
+               oncontextmenu="deleteComment(event, '{{ comment.id }}')">
+            <a href="{% url 'profile' comment.user.username %}" class="fw-bold text-decoration-none">
+  @{{ comment.user.username }}
+</a>
+
+            <small class="text-muted">{{ comment.created_at|naturaltime }}</small>
+            <p class="mb-0">{{ comment.content }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if user.is_authenticated %}
+        <form onsubmit="addComment(event, '{{ quote.id }}')" class="d-flex mt-2">
+          <input type="text" name="content" class="form-control me-2" placeholder="Write a comment..." required>
+          <button class="btn btn-sm btn-primary">Post</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-2">
+        <span role="button" onclick="toggleLike('{{ quote.id }}')">
+          <span id="like-icon-{{ quote.id }}">
+            {% if user in quote.liked_by.all %}
+              ❤️
+            {% else %}
+              🤍
+            {% endif %}
+          </span>
+          <span id="like-count-{{ quote.id }}">{{ quote.liked_by.count }}</span> Likes
+        </span>
+
+        <span class="text-muted" role="button" onclick="toggleLikesDropdown('{{ quote.id }}')">👥 View Likes</span>
+      </div>
+
+      <!-- 👇 Likes List Dropdown (initially hidden) -->
+      <div id="likes-list-{{ quote.id }}" style="display: none;" class="mt-2 small">
+        <!-- AJAX will inject liked users here -->
+      </div>
+
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">No quotes posted yet.</p>
+{% endif %}
+
+  </div>
+
+  {% if not show_all %}
+  {% endif %}
+
+</div>
+<script>
+  function toggleCommentBox(quoteId) {
+    const box = document.getElementById(`comment-box-${quoteId}`);
+    box.style.display = box.style.display === "none" ? "block" : "none";
+  }
+
+  function addComment(e, quoteId) {
+    e.preventDefault();
+    const form = e.target;
+    const input = form.querySelector('input[name="content"]');
+    const content = input.value.trim();
+    if (!content) return;
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`/ajax/comment/${quoteId}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken },
+      body: new URLSearchParams({ content: content })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        const commentHtml = `
+          <div class="border rounded p-2 mb-2 comment-item" oncontextmenu="deleteComment(event, ${data.comment_id})">
+            <strong>${data.username}</strong>
+            <small class="text-muted">just now</small>
+            <p class="mb-0">${data.content}</p>
+          </div>`;
+        document.getElementById(`comments-${quoteId}`).insertAdjacentHTML('afterbegin', commentHtml);
+        input.value = '';
+
+        // Update count
+        const countSpan = document.getElementById(`comment-count-${quoteId}`);
+        if (countSpan) {
+          countSpan.innerText = parseInt(countSpan.innerText) + 1;
+        }
+      }
+    });
+  }
+
+  function deleteComment(event, commentId) {
+    event.preventDefault();
+    if (!confirm("Delete this comment?")) return;
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`/ajax/delete_comment/${commentId}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken },
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        const commentElement = event.target.closest('.comment-item');
+        const quoteId = commentElement.parentElement.id.split('-')[1];
+        commentElement.remove();
+
+        // Update count
+        const countSpan = document.getElementById(`comment-count-${quoteId}`);
+        if (countSpan) {
+          const currentCount = parseInt(countSpan.innerText);
+          countSpan.innerText = currentCount - 1;
+        }
+      }
+    });
+  }
+
+  function toggleLike(quoteId) {
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`/ajax/like/${quoteId}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken }
+    })
+    .then(res => res.json())
+    .then(data => {
+      const likeIcon = document.getElementById(`like-icon-${quoteId}`);
+      const likeCount = document.getElementById(`like-count-${quoteId}`);
+      likeIcon.textContent = data.liked ? '❤️' : '🤍';
+      likeCount.textContent = data.like_count;
+    });
+  }
+
+  function toggleLikesDropdown(quoteId) {
+    const listDiv = document.getElementById(`likes-list-${quoteId}`);
+
+    if (listDiv.style.display === 'none') {
+      fetch(`/ajax/likes_list/${quoteId}/`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.users.length === 0) {
+            listDiv.innerHTML = "<div class='text-muted'>No likes yet.</div>";
+          } else {
+            listDiv.innerHTML = data.users.map(username => {
+              return `<a href="/profile/${username}/" class="d-block text-decoration-none">@${username}</a>`;
+            }).join('');
+          }
+          listDiv.style.display = 'block';
+        });
+    } else {
+      listDiv.style.display = 'none';
+    }
+  }
+
+</script>
+
+{% endblock %}

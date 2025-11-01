@@ -1,0 +1,252 @@
+{% extends 'quotes/base.html' %}
+{% load humanize %}
+
+{% block content %}
+<h2>🌍 Public Quotes</h2>
+
+<div class="row" id="quote-container">
+  {% for quote in quotes %}
+  <div class="col-md-6 mb-4">
+    <div class="card shadow-sm p-3 position-relative">
+      <blockquote class="blockquote mb-0">
+        <p>{{ quote.content }}</p>
+        <footer class="blockquote-footer">
+          {{ quote.author }}<br>
+          <small class="text-muted">{{ quote.created_at|naturaltime }}</small>
+        </footer>
+      </blockquote>
+
+      <div class="d-flex justify-content-between mt-2">
+        <a href="{% url 'profile' quote.user.username %}" class="text-decoration-none small">
+          @{{ quote.user.username }}
+        </a>
+        {% if user.is_authenticated %}
+        <span role="button" class="text-primary" onclick="toggleCommentBox('{{ quote.id }}')">
+          💬 Comment{% if quote.comments.count > 0 %} (<span id="comment-count-{{ quote.id }}">{{ quote.comments.count }}</span>){% endif %}
+        </span>
+        {% endif %}
+      </div>
+
+      {% if user.is_authenticated %}
+      <div class="mt-3" id="comment-box-{{ quote.id }}" style="display: none;">
+        <div id="comments-{{ quote.id }}">
+          {% for comment in quote.comments.all %}
+          <div class="border rounded p-2 mb-2 comment-item"
+               oncontextmenu="deleteComment(event, '{{ comment.id }}')">
+            <a href="{% url 'profile' comment.user.username %}" class="fw-bold text-decoration-none">
+              @{{ comment.user.username }}
+            </a>
+            <small class="text-muted">{{ comment.created_at|naturaltime }}</small>
+            <p class="mb-0">{{ comment.content }}</p>
+          </div>
+          {% endfor %}
+        </div>
+        <form onsubmit="addComment(event, '{{ quote.id }}')" class="d-flex mt-2">
+          <input type="text" name="content" class="form-control me-2" placeholder="Write a comment..." required>
+          <button class="btn btn-sm btn-primary">Post</button>
+        </form>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mt-2">
+        <span role="button" onclick="toggleLike('{{ quote.id }}')">
+          <span id="like-icon-{{ quote.id }}">
+            {% if user in quote.liked_by.all %}
+              ❤️
+            {% else %}
+              🤍
+            {% endif %}
+          </span>
+          <span id="like-count-{{ quote.id }}">{{ quote.liked_by.count }}</span> Likes
+        </span>
+        <span class="text-muted" role="button" onclick="toggleLikesDropdown('{{ quote.id }}')">👥 View Likes</span>
+      </div>
+
+      <div id="likes-list-{{ quote.id }}" style="display: none;" class="mt-2 small"></div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div id="loading" class="text-center text-muted my-3">Loading...</div>
+<input type="hidden" id="next-page" value="2">
+<form style="display: none;">{% csrf_token %}</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<style>
+  [role="button"] {
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  function toggleCommentBox(quoteId) {
+    const box = document.getElementById(`comment-box-${quoteId}`);
+    box.style.display = box.style.display === "none" ? "block" : "none";
+  }
+
+  function addComment(e, quoteId) {
+    e.preventDefault();
+    const form = e.target;
+    const input = form.querySelector('input[name="content"]');
+    const content = input.value.trim();
+    if (!content) return;
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`/ajax/comment/${quoteId}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken },
+      body: new URLSearchParams({ content: content })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        const commentHtml = `
+          <div class="border rounded p-2 mb-2 comment-item" oncontextmenu="deleteComment(event, ${data.comment_id})">
+            <a href="/profile/${data.username}/" class="fw-bold text-decoration-none">@${data.username}</a>
+            <small class="text-muted">just now</small>
+            <p class="mb-0">${data.content}</p>
+          </div>`;
+        document.getElementById(`comments-${quoteId}`).insertAdjacentHTML('afterbegin', commentHtml);
+        input.value = '';
+        const countSpan = document.getElementById(`comment-count-${quoteId}`);
+        if (countSpan) {
+          countSpan.innerText = parseInt(countSpan.innerText || 0) + 1;
+        }
+      }
+    });
+  }
+
+  function deleteComment(event, commentId) {
+    event.preventDefault();
+    if (!confirm("Delete this comment?")) return;
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`/ajax/delete_comment/${commentId}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken },
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        const commentElement = event.target.closest('.comment-item');
+        const quoteId = commentElement.parentElement.id.split('-')[1];
+        commentElement.remove();
+        const countSpan = document.getElementById(`comment-count-${quoteId}`);
+        if (countSpan) {
+          countSpan.innerText = Math.max(0, parseInt(countSpan.innerText || 1) - 1);
+        }
+      }
+    });
+  }
+
+  function toggleLike(quoteId) {
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`/ajax/like/${quoteId}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken }
+    })
+    .then(res => res.json())
+    .then(data => {
+      const likeIcon = document.getElementById(`like-icon-${quoteId}`);
+      const likeCount = document.getElementById(`like-count-${quoteId}`);
+      likeIcon.textContent = data.liked ? '❤️' : '🤍';
+      likeCount.textContent = data.like_count;
+    });
+  }
+
+  function toggleLikesDropdown(quoteId) {
+    const listDiv = document.getElementById(`likes-list-${quoteId}`);
+
+    if (listDiv.style.display === 'none') {
+      fetch(`/ajax/likes_list/${quoteId}/`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.users.length === 0) {
+            listDiv.innerHTML = "<div class='text-muted'>No likes yet.</div>";
+          } else {
+            listDiv.innerHTML = data.users.map(username => {
+              return `<a href="/profile/${username}/" class="d-block text-decoration-none">@${username}</a>`;
+            }).join('');
+          }
+          listDiv.style.display = 'block';
+        });
+    } else {
+      listDiv.style.display = 'none';
+    }
+  }
+
+  // Infinite Scroll
+  let page = 2;
+  let loading = false;
+
+  window.addEventListener('scroll', () => {
+    const bottom = window.innerHeight + window.scrollY >= document.body.offsetHeight - 100;
+    if (bottom && !loading) {
+      loading = true;
+      document.getElementById('loading').style.display = 'block';
+
+      fetch(`?page=${page}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.html.trim()) {
+          document.getElementById("quote-container").insertAdjacentHTML("beforeend", data.html);
+          page++;
+          loading = false;
+        } else {
+          document.getElementById('loading').innerText = "No more quotes.";
+        }
+      });
+    }
+  });
+  function toggleShareDropdown(quoteId) {
+  const dropdown = document.getElementById(`share-dropdown-${quoteId}`);
+  dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+  searchUsers("", quoteId); // load followers initially
+}
+
+function searchUsers(query, quoteId) {
+  fetch(`/ajax/search_users/?q=${encodeURIComponent(query)}`)
+    .then(response => response.json())
+    .then(data => {
+      const resultBox = document.getElementById(`user-results-${quoteId}`);
+      resultBox.innerHTML = '';
+      data.users.forEach(user => {
+        resultBox.innerHTML += `
+          <div class="list-group-item list-group-item-action" onclick="selectUser('${user.username}', '${quoteId}')">
+            @${user.username} ${user.is_following ? '(Following)' : ''}
+          </div>
+        `;
+      });
+    });
+}
+
+function selectUser(username, quoteId) {
+  document.getElementById(`search-user-${quoteId}`).value = username;
+}
+
+function shareQuote(quoteId) {
+  const username = document.getElementById(`search-user-${quoteId}`).value.trim();
+  const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+  if (!username) return;
+
+  fetch('/ajax/share_quote/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrfToken },
+    body: new URLSearchParams({ quote_id: quoteId, username: username })
+  })
+  .then(res => res.json())
+  .then(data => {
+    const status = document.getElementById(`share-status-${quoteId}`);
+    status.textContent = data.success ? '✅ Shared successfully!' : `❌ ${data.error}`;
+  });
+}
+</script>
+{% endblock %}

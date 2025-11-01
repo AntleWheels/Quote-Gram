@@ -1,0 +1,74 @@
+{% extends 'quotes/base.html' %}
+{% block content %}
+<div class="container">
+  <h2>Edit Your Profile</h2>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+  </form>
+
+  <hr>
+  <h3>Your Quotes</h3>
+  {% if quotes %}
+    <div class="row">
+      {% for quote in quotes %}
+        <div class="col-md-6 mb-3">
+          <div class="card p-3 shadow-sm">
+            <blockquote class="blockquote">
+              <p class="mb-1">{{ quote.content }}</p>
+              <footer class="blockquote-footer">{{ quote.author }}</footer>
+            </blockquote>
+            <small class="text-muted d-block">Category: {{ quote.category }}</small>
+            <span class="badge {% if quote.is_public %}bg-success{% else %}bg-secondary{% endif %}">
+              {% if quote.is_public %}🔓 Public{% else %}🔒 Private{% endif %}
+            </span>
+            <div class="mt-2">
+              <form method="post" action="{% url 'toggle_quote_visibility' quote.id %}" class="d-inline">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-dark">Toggle</button>
+              </form>
+              <form method="post" action="{% url 'delete_quote' quote.id %}" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this quote?');">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-danger">🗑 Delete</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-muted">No quotes found.</p>
+  {% endif %}
+
+  <hr>
+  <h3>Your Albums</h3>
+  {% if albums %}
+    <div class="row">
+      {% for album in albums %}
+        <div class="col-md-6 mb-3">
+          <div class="card p-3 shadow-sm">
+            <h5>{{ album.title }}</h5>
+            <p>{{ album.description }}</p>
+            <span class="badge {% if album.is_public %}bg-success{% else %}bg-secondary{% endif %}">
+              {% if album.is_public %}🔓 Public{% else %}🔒 Private{% endif %}
+            </span>
+            <div class="mt-2">
+              <form method="post" action="{% url 'toggle_album_visibility' album.id %}" class="d-inline">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-dark">Toggle</button>
+              </form>
+              <form method="post" action="{% url 'delete_album' album.id %}" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this album?');">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-danger">🗑 Delete</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-muted">No albums found.</p>
+  {% endif %}
+</div>
+{% endblock %}

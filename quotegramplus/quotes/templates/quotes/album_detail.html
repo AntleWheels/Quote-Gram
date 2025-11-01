@@ -1,0 +1,26 @@
+{% extends 'quotes/base.html' %}
+{% block content %}
+<div class="container">
+  <h2>Album: {{ album.title }}</h2>
+  <p>{{ album.description }}</p>
+  <hr>
+  {% if quotes %}
+    <div class="row">
+      {% for quote in quotes %}
+        <div class="col-md-4 mb-3">
+          <div class="card p-3 shadow-sm h-100">
+            <blockquote class="blockquote">
+              <p>{{ quote.content }}</p>
+              <footer class="blockquote-footer">{{ quote.author }}</footer>
+            </blockquote>
+            <small class="text-muted">Category: {{ quote.category }}</small>
+            <a href="{% url 'quote_detail' quote.id %}" class="btn btn-sm btn-outline-secondary">🔗 Share</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No quotes in this album yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
